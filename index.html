@@ -639,32 +639,52 @@ const _sh3=show;
 show=function(){_sh3();$("mn").insertAdjacentHTML("beforeend",'<button class="gh" onclick="const y=scrollY;p.seed=(p.seed||0)+1;save();show();scrollTo(0,y)">↻ Другое меню</button>')};
 if(p&&p.name)show();
 </script> <script>
-/* ИИ-советы через Netlify Function (ключ Groq на сервере) */
+/* ИИ-советы через Vercel Function (ключ Groq на сервере): совет по плану и разбор недели, результат сохраняется в профиле */
 (function(){
+const CD=30,K="bz_ai_last";
+const lastT=()=>{try{return +localStorage.getItem(K)||0}catch(e){return 0}};
+const left=()=>Math.max(0,Math.ceil((lastT()+CD*1000-Date.now())/1000));
+const L=(t,a)=>a&&a.length?`<div class="cd"><b>${t}</b><ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
+const when=t=>t?new Date(t).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+const BT={plan:"🤖 Совет по плану",week:"📊 Разбор недели"};
+let busy=null,err="";
+function paint(){
+ const o=document.getElementById("aiOut");if(!o||!p)return;
+ const a=p.ai||{},s=left();
+ ["plan","week"].forEach(m=>{const b=document.getElementById("aiBtn_"+m);if(!b)return;
+  b.disabled=!!busy||s>0;b.textContent=busy===m?"Думаю…":(s>0&&!busy?"Подожди "+s+" с":BT[m])});
+ let h=err?`<p class="n">${esc(err)}</p>`:"";
+ if(a.plan)h+=`<p class="n"><b>Совет по плану</b> · ${when(a.plan.t)}</p><p class="n">${esc(a.plan.summary)}</p>`+L("Тренировки",a.plan.workout)+L("Питание",a.plan.nutrition)+L("Восстановление",a.plan.recovery);
+ if(a.week)h+=`<p class="n"><b>Разбор недели</b> · ${when(a.week.t)}</p><p class="n">${esc(a.week.summary)}</p>`+L("Что получилось",a.week.wins)+L("Что отстаёт",a.week.issues)+L("Шаги на неделю",a.week.next);
+ if(a.plan||a.week)h+='<p class="n">Советы ИИ носят справочный характер и не заменяют врача.</p>';
+ o.innerHTML=h;
+}
 const _show=show;
 show=function(){_show();
  if(!document.getElementById("aiBox")){
   const a=document.createElement("div");a.id="aiBox";
-  a.innerHTML='<h2>ИИ-рекомендации</h2><button class="gh" id="aiBtn" onclick="askAI()">🤖 Получить совет от ИИ</button><div id="aiOut"></div>';
+  a.innerHTML='<h2>ИИ-рекомендации</h2><button class="gh" id="aiBtn_plan" onclick="askAI(\'plan\')"></button> <button class="gh" id="aiBtn_week" onclick="askAI(\'week\')"></button><div id="aiOut"></div>';
   const h=document.getElementById("hs");h.parentNode.insertBefore(a,h.nextSibling);
- }};
-window.askAI=async function(){
- const b=document.getElementById("aiBtn"),o=document.getElementById("aiOut");
- const _now=Date.now(),_last=window.__aiLast||0;
- if(_now-_last<30000){o.innerHTML='<p class="n">Подожди '+Math.ceil((30000-(_now-_last))/1000)+' сек. перед следующим запросом.</p>';return}
- if(navigator.onLine===false){o.innerHTML='<p class="n">Нет подключения к интернету: ИИ-советы работают только онлайн.</p>';return}
- window.__aiLast=_now;
- b.disabled=true;b.textContent="Думаю…";o.innerHTML="";
+ }
+ paint()};
+setInterval(()=>{if(left()>0||busy)paint()},1000);
+window.askAI=async function(mode){
+ mode=mode==="week"?"week":"plan";
+ if(busy||left()>0)return;
+ if(navigator.onLine===false){err="Нет подключения к интернету: ИИ-советы работают только онлайн.";paint();return}
+ err="";busy=mode;try{localStorage.setItem(K,Date.now())}catch(e){}paint();
  try{
-  const r=await fetch("/api/ai-plan",{method:"POST",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({profile:{a:p.a,h:p.h,w:p.w,sex:p.sex,g:p.g,lv:p.lv,d:p.d,loc:p.loc,alr:p.alr,ijr:p.ijr,food:p.food||[]},calc:calc(p),plan:plan(p).map(x=>({day:x.n,ex:x.rows.map(r=>r[0]+" "+r[1])}))})});
-  const j=await r.json();
+  const profile={a:p.a,h:p.h,w:p.w,sex:p.sex,g:p.g,lv:p.lv,d:p.d,loc:p.loc,alr:p.alr,ijr:p.ijr,food:p.food||[]};
+  const body=mode==="week"
+   ?{mode,profile,week:{hist:(p.hist||[]).slice(-8),log:(p.log||[]).slice(-12).map(l=>({d:l.d,day:l.day,ex:l.ex})),done:(p.completed||[]).length}}
+   :{mode,profile,calc:calc(p),plan:plan(p).map(x=>({day:x.n,ex:x.rows.map(r=>r[0]+" "+r[1])}))};
+  const r=await fetch("/api/ai-plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(j.error||"Ошибка");
-  const L=(t,a)=>a&&a.length?`<div class="cd"><b>${t}</b><ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
-  o.innerHTML=`<p class="n">${esc(j.summary)}</p>`+L("Тренировки",j.workout)+L("Питание",j.nutrition)+L("Восстановление",j.recovery)+
-   '<p class="n">Советы ИИ носят справочный характер и не заменяют врача.</p>';
- }catch(e){o.innerHTML='<p class="n">Не удалось получить совет: '+esc(e.message)+'</p>'}
- b.disabled=false;b.textContent="🤖 Получить совет от ИИ";
+  delete j.mode;j.t=Date.now();
+  p.ai=p.ai||{};p.ai[mode]=j;save();
+ }catch(e){err="Не удалось получить совет: "+e.message}
+ busy=null;paint();
 };
 if(typeof p!=="undefined"&&p&&p.name)show();
 })();

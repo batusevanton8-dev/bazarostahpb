@@ -1,5 +1,5 @@
 // Service worker БазаРоста: офлайн-режим для статики. Запросы к /api (ИИ) не кэшируются.
-const VERSION = "bazarosta-v11";
+const VERSION = "bazarosta-v12";
 const CORE = ["/", "/index.html", "/manifest.webmanifest", "/assets/hero-character.png",
   "/assets/icons/icon-192.png", "/assets/icons/icon-512.png"];
 

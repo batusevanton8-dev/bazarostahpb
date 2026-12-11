@@ -62,3 +62,12 @@
 - Деплой: залей папку в GitHub-репозиторий → vercel.com → Add New Project → Import → Framework: Other, остальное по умолчанию.
 - Settings → Environment Variables: GROQ_API_KEY (и при желании GROQ_MODEL), затем Redeploy.
 - Для Telegram: в @BotFather укажи новый адрес *.vercel.app.
+
+ОБНОВЛЕНИЕ v12 — ИИ И API
+- «Разбор недели»: вторая кнопка ИИ анализирует чек-ины веса и дневник тренировок (режим mode:"week" в /api/ai-plan).
+- Совет и разбор сохраняются в профиле (p.ai) и показываются после перезагрузки; пауза 30 сек. хранится в localStorage, на кнопке идёт обратный отсчёт.
+- Сервер: лимиты на IP (1 запрос/20 сек., 10/час) и общий дневной лимит (500); Origin обязателен; размер запроса проверяется по факту.
+  Для лимитов, общих для всех экземпляров функции, добавь в Vercel переменные UPSTASH_REDIS_REST_URL и UPSTASH_REDIS_REST_TOKEN (бесплатный Upstash Redis).
+  Без них работает запасной счётчик в памяти (защита неполная). Настройки: AI_IP_HOURLY_LIMIT, AI_DAILY_LIMIT.
+- Надёжность: при ошибке/лимите основной модели запрос уходит на запасную (GROQ_FALLBACK_MODEL, по умолчанию llama-3.1-8b-instant); общий бюджет 25 сек.; maxDuration=30 в vercel.json.
+- Кэш офлайн-режима: bazarosta-v12.
